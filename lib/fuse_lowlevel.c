@@ -908,8 +908,22 @@ int fuse_reply_write(fuse_req_t req, size_t count)
 		return do_fuse_reply_write(req, count);
 }
 
+#ifdef __APPLE__
+static int fuse_reply_data_mfch(fuse_req_t req, struct fuse_bufvec *bufv,
+				enum fuse_buf_copy_flags flags);
+#endif
+
 int fuse_reply_buf(fuse_req_t req, const char *buf, size_t size)
 {
+#ifdef __APPLE__
+	/* FSKit only takes reply payloads through the shared reply buffer, as fuse_reply_data does */
+	if (req->mfmsg != NULL) {
+		struct fuse_bufvec bufv = FUSE_BUFVEC_INIT(size);
+
+		bufv.buf[0].mem = (void *)buf;
+		return fuse_reply_data_mfch(req, &bufv, 0);
+	}
+#endif
 	return send_reply_ok(req, buf, size);
 }
 
